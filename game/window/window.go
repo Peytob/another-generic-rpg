@@ -10,6 +10,13 @@ import (
 	"github.com/go-gl/glfw/v3.3/glfw"
 )
 
+const (
+	clearColorRed   = 0.1
+	clearColorGreen = 0.1
+	clearColorBlue  = 0.1
+	clearColorAlpha = 1.0
+)
+
 type Opts struct {
 	Width   int
 	Height  int
@@ -56,7 +63,7 @@ func (w Window) ShouldClose() bool {
 	return w.window.ShouldClose()
 }
 
-func (w Window) PoolEvents() {
+func (w Window) PollEvents() {
 	glfw.PollEvents()
 }
 
@@ -68,11 +75,17 @@ func (w Window) OnClose(callback func(Window)) {
 
 func (w Window) OnSizeChanged(callback func(width int, height int)) {
 	w.window.SetSizeCallback(func(_ *glfw.Window, width int, height int) {
+		w.SetViewport(width, height)
 		callback(width, height)
 	})
 }
 
+func (w Window) SetViewport(width int, height int) {
+	gl.Viewport(0, 0, int32(width), int32(height))
+}
+
 func (w Window) Clear() {
+	gl.ClearColor(clearColorRed, clearColorGreen, clearColorBlue, clearColorAlpha)
 	gl.Clear(gl.COLOR_BUFFER_BIT)
 }
 

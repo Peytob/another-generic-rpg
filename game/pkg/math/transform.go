@@ -53,9 +53,16 @@ func (t *Transformation) Transform() Transform {
 	return t.t
 }
 
-func (t *Transformation) Translate(dx float32, dy float32) *Transformation {
-	t.translate[0] = dx
-	t.translate[1] = dy
+func (t *Transformation) SetPosition(x float32, y float32) *Transformation {
+	t.translate[0] = x
+	t.translate[1] = y
+	t.needUpdate = true
+	return t
+}
+
+func (t *Transformation) Move(dx float32, dy float32) *Transformation {
+	t.translate[0] += dx
+	t.translate[1] += dy
 	t.needUpdate = true
 	return t
 }

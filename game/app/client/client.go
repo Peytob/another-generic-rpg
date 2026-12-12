@@ -28,6 +28,7 @@ func (c *Client) Run(ctx context.Context) error {
 		c.onWindowSizeChanged(ctx, width, height)
 	})
 	width, height := c.window.Size()
+	c.window.SetViewport(width, height)
 	c.onWindowSizeChanged(ctx, width, height) // Initial window size update
 
 	var lastTime time.Time
@@ -48,7 +49,7 @@ func (c *Client) Run(ctx context.Context) error {
 			// nothing, keep running
 		}
 
-		c.window.PoolEvents()
+		c.window.PollEvents()
 
 		if c.window.ShouldClose() {
 			logger.FromCtx(ctx).Info("stopping game machine")
@@ -130,13 +131,13 @@ func (c *Client) transition(ctx context.Context, ev machine.Event) error {
 		return fmt.Errorf("fsm event %d: %w", ev, err)
 	}
 
+	next := c.machine.State()
+
 	if err := current.OnExit(ctx); err != nil {
 		return fmt.Errorf("state %q onExit: %w", current.Identifier(), err)
 	}
 
 	if c.machine.IsRunning() {
-		next := c.machine.State()
-
 		if err := next.OnEnter(ctx); err != nil {
 			return fmt.Errorf("state %q onEnter: %w", next.Identifier(), err)
 		}
@@ -148,7 +149,7 @@ func (c *Client) transition(ctx context.Context, ev machine.Event) error {
 		"transition performed",
 		slog.Int("event", int(ev)),
 		slog.String("previous_state", string(current.Identifier())),
-		slog.String("new_state", string(current.Identifier())),
+		slog.String("new_state", string(next.Identifier())),
 		slog.Bool("is_machine_running", c.machine.IsRunning()))
 
 	return nil

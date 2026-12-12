@@ -50,17 +50,17 @@ func Initialize(ctx context.Context, _ Opts) (*Graphic, error) {
 
 	g.shader, err = shader.InitializeShaders(ctx, g.repositories.shader, g.repositories.program)
 	if err != nil {
-		return nil, fmt.Errorf("shader initialization: %w", err)
+		return nil, g.rollback(ctx, fmt.Errorf("shader initialization: %w", err))
 	}
 
 	g.uniform, err = uniform.InitializeUniforms(ctx, g.repositories.uniformBlock)
 	if err != nil {
-		return nil, fmt.Errorf("uniform initialization: %w", err)
+		return nil, g.rollback(ctx, fmt.Errorf("uniform initialization: %w", err))
 	}
 
 	g.textures, err = textures.InitializeTextures(ctx, files.NewStubLoader(), g.repositories.texture)
 	if err != nil {
-		return nil, fmt.Errorf("textures initialization: %w", err)
+		return nil, g.rollback(ctx, fmt.Errorf("textures initialization: %w", err))
 	}
 
 	return g, nil
@@ -75,6 +75,32 @@ func (g *Graphic) Terminate(ctx context.Context) error {
 	var joinedErr error
 
 	logger.FromCtx(ctx).LogAttrs(ctx, slog.LevelInfo, "terminating graphic")
+
+	if g.shader != nil {
+		joinedErr = errors.Join(joinedErr, g.terminateShaders(ctx))
+	}
+
+	if g.uniform != nil {
+		joinedErr = errors.Join(joinedErr, g.terminateUniforms(ctx))
+	}
+
+	if g.textures != nil {
+		joinedErr = errors.Join(joinedErr, g.terminateTextures(ctx))
+	}
+
+	return joinedErr
+}
+
+func (g *Graphic) Uniform() uniform.Service {
+	return g.uniform
+}
+
+func (g *Graphic) Textures() textures.Service {
+	return g.textures
+}
+
+func (g *Graphic) terminateShaders(ctx context.Context) error {
+	var joinedErr error
 
 	logger.FromCtx(ctx).LogAttrs(ctx, slog.LevelInfo, "terminating shader programs")
 	for _, program := range g.shader.ProgramArray() {
@@ -94,6 +120,12 @@ func (g *Graphic) Terminate(ctx context.Context) error {
 		}
 	}
 
+	return joinedErr
+}
+
+func (g *Graphic) terminateUniforms(ctx context.Context) error {
+	var joinedErr error
+
 	logger.FromCtx(ctx).LogAttrs(ctx, slog.LevelInfo, "terminating uniform blocks")
 	for _, block := range g.uniform.BlockArray() {
 		err := g.uniform.DeleteBlock(ctx, block)
@@ -102,6 +134,12 @@ func (g *Graphic) Terminate(ctx context.Context) error {
 			joinedErr = errors.Join(joinedErr, err)
 		}
 	}
+
+	return joinedErr
+}
+
+func (g *Graphic) terminateTextures(ctx context.Context) error {
+	var joinedErr error
 
 	logger.FromCtx(ctx).LogAttrs(ctx, slog.LevelInfo, "terminating textures")
 	for _, texture := range g.textures.TextureArray() {
@@ -115,10 +153,10 @@ func (g *Graphic) Terminate(ctx context.Context) error {
 	return joinedErr
 }
 
-func (g *Graphic) Uniform() uniform.Service {
-	return g.uniform
-}
+func (g *Graphic) rollback(ctx context.Context, cause error) error {
+	if err := g.Terminate(ctx); err != nil {
+		return errors.Join(cause, err)
+	}
 
-func (g *Graphic) Textures() textures.Service {
-	return g.textures
+	return cause
 }

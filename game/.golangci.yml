@@ -57,6 +57,22 @@ linters:
             - github.com/go-gl/mathgl/mgl32
             - github.com/go-playground/validator/v10
             - github.com/ilyakaznacheev/cleanenv
+        # Layer boundary: gameplay must not depend on presentation and platform bindings.
+        gameplay:
+          list-mode: lax
+          files:
+            - "**/gameplay/**"
+          deny:
+            - pkg: game/graphic
+              desc: "gameplay must not import presentation layer"
+            - pkg: game/window
+              desc: "gameplay must not import window"
+            - pkg: game/input
+              desc: "gameplay must not import input"
+            - pkg: github.com/go-gl/gl
+              desc: "gameplay must not import OpenGL bindings"
+            - pkg: github.com/go-gl/glfw
+              desc: "gameplay must not import GLFW bindings"
     revive:
       rules:
         # Structural / naming / control-flow checks kept active.
