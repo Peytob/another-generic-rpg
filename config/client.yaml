@@ -2,6 +2,9 @@ log:
   enabled: true
   level: info
 
+loop:
+  maxDelta: 100ms
+
 window:
   width: 800
   height: 600

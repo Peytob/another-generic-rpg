@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"game/core/loop"
 	"game/core/machine"
 	"game/graphic"
 	"game/input"
@@ -20,6 +21,7 @@ type Client struct {
 	window  *window.Window
 	graphic *graphic.Graphic
 	machine machine.Machine
+	clock   loop.FrameClock
 }
 
 func (c *Client) Run(ctx context.Context) error {
@@ -31,15 +33,7 @@ func (c *Client) Run(ctx context.Context) error {
 	c.window.SetViewport(width, height)
 	c.onWindowSizeChanged(ctx, width, height) // Initial window size update
 
-	var lastTime time.Time
 	for {
-		now := time.Now()
-		dt := now.Sub(lastTime)
-		if lastTime.IsZero() {
-			dt = 0
-		}
-		lastTime = now
-
 		select {
 		case <-ctx.Done():
 			// Mark window as should close
@@ -50,6 +44,7 @@ func (c *Client) Run(ctx context.Context) error {
 		}
 
 		c.window.PollEvents()
+		dt := c.clock.Delta()
 
 		if c.window.ShouldClose() {
 			logger.FromCtx(ctx).Info("stopping game machine")

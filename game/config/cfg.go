@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/ilyakaznacheev/cleanenv"
@@ -12,6 +13,7 @@ import (
 
 type ClientConfiguration struct {
 	Log    *LogConfiguration    `env-prefix:"LOG_"    validate:"omitempty" yaml:"log"`
+	Loop   LoopConfiguration    `env-prefix:"LOOP_"   yaml:"loop"`
 	Window *WindowConfiguration `env-prefix:"WINDOW_" validate:"omitempty" yaml:"window"`
 }
 
@@ -33,6 +35,10 @@ type HTTPConfiguration struct {
 type WindowConfiguration struct {
 	Width  int `env:"WIDTH"  validate:"required,min=320,max=7680" yaml:"width"`
 	Height int `env:"HEIGHT" validate:"required,min=240,max=4800" yaml:"height"`
+}
+
+type LoopConfiguration struct {
+	MaxDelta time.Duration `env:"MAX_DELTA" validate:"omitempty,gt=0" yaml:"maxDelta"`
 }
 
 func LoadConfiguration[T ClientConfiguration | ServerConfiguration](path string) (T, error) {

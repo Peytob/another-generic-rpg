@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"runtime"
 	"syscall"
+	"time"
 
 	"github.com/go-gl/gl/v3.3-core/gl"
 	"github.com/go-gl/glfw/v3.3/glfw"
@@ -98,15 +99,21 @@ func run(ctx context.Context, cfg config.ClientConfiguration) error {
 		}
 	}()
 
-	return runClient(ctx, glfwWindow, openglGraphic)
+	return runClient(ctx, glfwWindow, openglGraphic, cfg.Loop.MaxDelta)
 }
 
-func runClient(ctx context.Context, glfwWindow *window.Window, openglGraphic *graphic.Graphic) error {
+func runClient(
+	ctx context.Context,
+	glfwWindow *window.Window,
+	openglGraphic *graphic.Graphic,
+	maxDelta time.Duration,
+) error {
 	log := logger.FromCtx(ctx)
 
 	c := client.NewBuilder().
 		Window(glfwWindow).
 		Graphic(openglGraphic).
+		MaxDelta(maxDelta).
 		MustBuild()
 
 	defer func() {

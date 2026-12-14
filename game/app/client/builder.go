@@ -1,14 +1,19 @@
 package client
 
 import (
+	"fmt"
+	"time"
+
+	"game/core/loop"
 	"game/core/machine"
 	"game/graphic"
 	"game/window"
 )
 
 type Builder struct {
-	window  *window.Window
-	graphic *graphic.Graphic
+	window   *window.Window
+	graphic  *graphic.Graphic
+	maxDelta time.Duration
 }
 
 func NewBuilder() *Builder {
@@ -25,6 +30,11 @@ func (b *Builder) Graphic(g *graphic.Graphic) *Builder {
 	return b
 }
 
+func (b *Builder) MaxDelta(d time.Duration) *Builder {
+	b.maxDelta = d
+	return b
+}
+
 func (b *Builder) Build() (*Client, error) {
 	client := &Client{}
 
@@ -37,6 +47,12 @@ func (b *Builder) Build() (*Client, error) {
 		return nil, ErrGraphicIsNil
 	}
 	client.graphic = b.graphic
+
+	clock, err := loop.NewFrameClock(b.clockOptions()...)
+	if err != nil {
+		return nil, fmt.Errorf("frame clock: %w", err)
+	}
+	client.clock = clock
 
 	initState := machine.NewInitState()
 	stoppedState := machine.NewStoppedState()
@@ -70,4 +86,12 @@ func (b *Builder) MustBuild() *Client {
 	}
 
 	return cl
+}
+
+func (b *Builder) clockOptions() []loop.Option {
+	if b.maxDelta <= 0 {
+		return nil
+	}
+
+	return []loop.Option{loop.WithMaxDelta(b.maxDelta)}
 }
