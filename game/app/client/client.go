@@ -39,7 +39,7 @@ type Client struct {
 	err            error
 }
 
-func New(cfg config.ClientConfiguration) (*Client, error) {
+func InitializeClient(_ context.Context, cfg config.ClientConfiguration) (*Client, error) {
 	if cfg.Window == nil {
 		return nil, ErrWindowConfigIsNil
 	}
@@ -49,28 +49,23 @@ func New(cfg config.ClientConfiguration) (*Client, error) {
 		return nil, fmt.Errorf("frame clock: %w", err)
 	}
 
-	wnd := newWindow(*cfg.Window)
-	width, height := wnd.GetSize()
-
 	return &Client{
-		cfg:      cfg,
-		window:   wnd,
-		viewport: newViewport(width, height),
-		clock:    clock,
+		cfg:    cfg,
+		window: newWindow(*cfg.Window),
+		clock:  clock,
 	}, nil
 }
 
-func MustNew(cfg config.ClientConfiguration) *Client {
-	c, err := New(cfg)
+func MustInitializeClient(ctx context.Context, cfg config.ClientConfiguration) *Client {
+	c, err := InitializeClient(ctx, cfg)
 	if err != nil {
-		panic("failed to create client: " + err.Error())
+		panic("failed to initialize client: " + err.Error())
 	}
 
 	return c
 }
 
 func (c *Client) Run(ctx context.Context) error {
-	c.window.SetSizeChangeCallback(c.viewport.resize)
 	c.window.SetCloseCallback(c.onWindowClose)
 	go func() {
 		<-ctx.Done()
@@ -88,7 +83,7 @@ func (c *Client) Run(ctx context.Context) error {
 func (c *Client) frame(ctx context.Context) {
 	if !c.started {
 		c.start(ctx)
-	} else if c.err == nil && !c.closeRequested.Load() {
+	} else if !c.ending() {
 		c.update(ctx)
 	}
 

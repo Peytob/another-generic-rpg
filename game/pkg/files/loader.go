@@ -1,21 +1,54 @@
 package files
 
-import "context"
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+)
 
 type Loader interface {
+	LoadBytes(ctx context.Context, name string) ([]byte, error)
 	LoadImage(ctx context.Context, name string) (Image, error)
 }
 
-type stubLoader struct{}
-
-func NewStubLoader() Loader {
-	return &stubLoader{}
+type loader struct {
+	root string
 }
 
-func (stubLoader) LoadImage(_ context.Context, _ string) (Image, error) {
-	return Image{
-		Width:  1,
-		Height: 1,
-		Pixels: []byte{0xFF, 0xFF, 0xFF, 0xFF},
-	}, nil
+func NewLoader(root string) Loader {
+	return &loader{
+		root: root,
+	}
+}
+
+func (l *loader) LoadBytes(ctx context.Context, name string) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("loading %s: %w", name, err)
+	}
+
+	data, err := os.ReadFile(l.resolve(name))
+	if err != nil {
+		return nil, fmt.Errorf("reading file %s: %w", name, err)
+	}
+
+	return data, nil
+}
+
+func (l *loader) LoadImage(ctx context.Context, name string) (Image, error) {
+	data, err := l.LoadBytes(ctx, name)
+	if err != nil {
+		return Image{}, fmt.Errorf("image loading: %w", err)
+	}
+
+	img, err := decodePNG(data)
+	if err != nil {
+		return Image{}, fmt.Errorf("decoding %s: %w", name, err)
+	}
+
+	return img, nil
+}
+
+func (l *loader) resolve(name string) string {
+	return filepath.Join(l.root, filepath.FromSlash(name))
 }

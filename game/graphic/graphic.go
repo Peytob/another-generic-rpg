@@ -27,6 +27,7 @@ type Graphic struct {
 	shader    shader.Service
 	uniform   uniform.Service
 	textures  textures.Service
+	loader    *Loader
 }
 
 type Opts struct {
@@ -58,10 +59,12 @@ func Initialize(ctx context.Context, _ Opts) (*Graphic, error) {
 		return nil, g.rollback(ctx, fmt.Errorf("uniform initialization: %w", err))
 	}
 
-	g.textures, err = textures.InitializeTextures(ctx, files.NewStubLoader(), g.repositories.texture)
+	g.textures, err = textures.InitializeTextures(ctx, g.repositories.texture)
 	if err != nil {
 		return nil, g.rollback(ctx, fmt.Errorf("textures initialization: %w", err))
 	}
+
+	g.loader = newLoader(g.shader, g.uniform, g.textures, files.NewLoader(assetsDir))
 
 	return g, nil
 }
@@ -97,6 +100,10 @@ func (g *Graphic) Uniform() uniform.Service {
 
 func (g *Graphic) Textures() textures.Service {
 	return g.textures
+}
+
+func (g *Graphic) Loader() *Loader {
+	return g.loader
 }
 
 func (g *Graphic) terminateShaders(ctx context.Context) error {

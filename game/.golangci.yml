@@ -131,6 +131,10 @@ linters:
       - linters:
           - gosec
         text: "G115:"
+      # G304 (file inclusion via variable) is unavoidable when loading assets by name at runtime.
+      - linters:
+          - gosec
+        text: "G304:"
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
