@@ -8,3 +8,6 @@ loop:
 window:
   width: 800
   height: 600
+  resizable: false
+  vsync: true
+  fps: 60

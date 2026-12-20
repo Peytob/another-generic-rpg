@@ -51,9 +51,10 @@ linters:
           allow:
             - $gostd
             - game
+            - github.com/AllenDang/cimgui-go/backend/glfwbackend
+            - github.com/AllenDang/giu
             - github.com/deckarep/golang-set/v2
             - github.com/go-gl/gl/v3.3-core/gl
-            - github.com/go-gl/glfw/v3.3/glfw
             - github.com/go-gl/mathgl/mgl32
             - github.com/go-playground/validator/v10
             - github.com/ilyakaznacheev/cleanenv
@@ -65,14 +66,22 @@ linters:
           deny:
             - pkg: game/graphic
               desc: "gameplay must not import presentation layer"
-            - pkg: game/window
-              desc: "gameplay must not import window"
             - pkg: game/input
               desc: "gameplay must not import input"
+            - pkg: github.com/AllenDang/cimgui-go
+              desc: "gameplay must not import UI backend"
+            - pkg: github.com/AllenDang/giu
+              desc: "gameplay must not import UI"
             - pkg: github.com/go-gl/gl
               desc: "gameplay must not import OpenGL bindings"
-            - pkg: github.com/go-gl/glfw
-              desc: "gameplay must not import GLFW bindings"
+        # Layer boundary: cimgui-go is touched only by the window setup.
+        cimgui:
+          list-mode: lax
+          files:
+            - "!**/app/client/window.go"
+          deny:
+            - pkg: github.com/AllenDang/cimgui-go
+              desc: "cimgui-go is allowed only in app/client/window.go"
     revive:
       rules:
         # Structural / naming / control-flow checks kept active.
@@ -122,26 +131,6 @@ linters:
       - linters:
           - gosec
         text: "G115:"
-      # Raw OpenGL/Glfw C bindings: relax style/opinion linters that fight the
-      # inherent nature of C interop (magic numbers, short names, long and
-      # complex call sequences). Bug-catching linters still apply.
-      - path: window/
-        linters:
-          - cyclop
-          - err113
-          - funlen
-          - gocognit
-          - gocritic
-          - gocyclo
-          - lll
-          - maintidx
-          - mnd
-          - nestif
-          - revive
-          - tagalign
-          - varnamelen
-          - wrapcheck
-
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0

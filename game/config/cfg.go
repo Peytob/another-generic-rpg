@@ -33,8 +33,11 @@ type HTTPConfiguration struct {
 }
 
 type WindowConfiguration struct {
-	Width  int `env:"WIDTH"  validate:"required,min=320,max=7680" yaml:"width"`
-	Height int `env:"HEIGHT" validate:"required,min=240,max=4800" yaml:"height"`
+	Width     int  `env:"WIDTH"     validate:"required,min=320,max=7680" yaml:"width"`
+	Height    int  `env:"HEIGHT"    validate:"required,min=240,max=4800" yaml:"height"`
+	Resizable bool `env:"RESIZABLE" yaml:"resizable"`
+	VSync     bool `env:"VSYNC"     yaml:"vsync"`
+	FPS       uint `env:"FPS"       validate:"required,min=1,max=360"    yaml:"fps"`
 }
 
 type LoopConfiguration struct {

@@ -2,81 +2,39 @@ package client
 
 import (
 	"fmt"
-	"time"
 
+	"game/config"
 	"game/core/loop"
-	"game/core/machine"
-	"game/graphic"
-	"game/window"
 )
 
 type Builder struct {
-	window   *window.Window
-	graphic  *graphic.Graphic
-	maxDelta time.Duration
+	cfg config.ClientConfiguration
 }
 
 func NewBuilder() *Builder {
 	return &Builder{}
 }
 
-func (b *Builder) Window(window *window.Window) *Builder {
-	b.window = window
-	return b
-}
-
-func (b *Builder) Graphic(g *graphic.Graphic) *Builder {
-	b.graphic = g
-	return b
-}
-
-func (b *Builder) MaxDelta(d time.Duration) *Builder {
-	b.maxDelta = d
+func (b *Builder) Config(cfg config.ClientConfiguration) *Builder {
+	b.cfg = cfg
 	return b
 }
 
 func (b *Builder) Build() (*Client, error) {
-	client := &Client{}
-
-	if b.window == nil {
-		return nil, ErrWindowIsNil
+	if b.cfg.Window == nil {
+		return nil, ErrWindowConfigIsNil
 	}
-	client.window = b.window
-
-	if b.graphic == nil {
-		return nil, ErrGraphicIsNil
-	}
-	client.graphic = b.graphic
 
 	clock, err := loop.NewFrameClock(b.clockOptions()...)
 	if err != nil {
 		return nil, fmt.Errorf("frame clock: %w", err)
 	}
-	client.clock = clock
 
-	initState := machine.NewInitState()
-	stoppedState := machine.NewStoppedState()
-
-	inGameState := machine.NewInGameState()
-	resourcesLoadingState := machine.NewResourcesLoadingState()
-
-	client.machine = machine.NewBuilder().
-		BuildState(initState).
-		Transition(machine.InitializedEvent, machine.ResourcesLoadingStateIdentifier).
-		Build().
-		BuildState(resourcesLoadingState).
-		Transition(machine.ResourcesLoadedEvent, machine.InGameStateIdentifier).
-		Build().
-		BuildState(stoppedState).Build().
-		BuildState(inGameState).Build().
-		InitialState(initState.Identifier()).
-		FinalStates(stoppedState.Identifier()).
-		GlobalTransitions(machine.Transitions{
-			machine.StoppedEvent: stoppedState.Identifier(),
-		}).
-		MustBuild()
-
-	return client, nil
+	return &Client{
+		cfg:    b.cfg,
+		window: newWindow(*b.cfg.Window),
+		clock:  clock,
+	}, nil
 }
 
 func (b *Builder) MustBuild() *Client {
@@ -89,9 +47,9 @@ func (b *Builder) MustBuild() *Client {
 }
 
 func (b *Builder) clockOptions() []loop.Option {
-	if b.maxDelta <= 0 {
+	if b.cfg.Loop.MaxDelta <= 0 {
 		return nil
 	}
 
-	return []loop.Option{loop.WithMaxDelta(b.maxDelta)}
+	return []loop.Option{loop.WithMaxDelta(b.cfg.Loop.MaxDelta)}
 }

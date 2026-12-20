@@ -3,6 +3,8 @@ package machine
 import (
 	"context"
 	"game/gameplay/world"
+
+	"github.com/AllenDang/giu"
 )
 
 const InGameStateIdentifier = "in_game"
@@ -31,6 +33,14 @@ func (s *InGameState) OnExit(_ context.Context) error {
 
 func (s *InGameState) Tick(_ context.Context, _ Frame) (Event, error) {
 	return 0, nil
+}
+
+func (s *InGameState) Draw(_ context.Context) error {
+	return nil
+}
+
+func (s *InGameState) UI(_ context.Context) {
+	giu.SingleWindow().Layout(giu.Label("in game"))
 }
 
 func (s *InGameState) reset() {

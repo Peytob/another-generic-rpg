@@ -28,3 +28,9 @@ func (i StoppedState) OnExit(_ context.Context) error {
 func (i StoppedState) Tick(_ context.Context, _ Frame) (Event, error) {
 	return 0, nil
 }
+
+func (i StoppedState) Draw(_ context.Context) error {
+	return nil
+}
+
+func (i StoppedState) UI(_ context.Context) {}

@@ -3,6 +3,7 @@ package client
 import "errors"
 
 var (
-	ErrWindowIsNil  = errors.New("window is nil")
-	ErrGraphicIsNil = errors.New("graphic is nil")
+	ErrWindowConfigIsNil  = errors.New("window configuration is nil")
+	ErrUnexpectedBackend  = errors.New("unexpected gui backend")
+	ErrUnsupportedContext = errors.New("unsupported OpenGL context")
 )
