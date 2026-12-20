@@ -2,12 +2,9 @@ log:
   enabled: true
   level: info
 
-loop:
-  maxDelta: 100ms
-
 window:
   width: 800
   height: 600
   resizable: false
   vsync: true
-  fps: 60
+  fpsLimit: 60

@@ -22,7 +22,7 @@ func newWindow(cfg config.WindowConfiguration) *giu.MasterWindow {
 	}
 
 	wnd := giu.NewMasterWindow(windowTitle, cfg.Width, cfg.Height, flags)
-	wnd.SetTargetFPS(cfg.FPS)
+	wnd.SetTargetFPS(cfg.FPSLimit)
 
 	return wnd
 }

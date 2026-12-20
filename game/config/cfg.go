@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
-	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/ilyakaznacheev/cleanenv"
@@ -13,7 +12,6 @@ import (
 
 type ClientConfiguration struct {
 	Log    *LogConfiguration    `env-prefix:"LOG_"    validate:"omitempty" yaml:"log"`
-	Loop   LoopConfiguration    `env-prefix:"LOOP_"   yaml:"loop"`
 	Window *WindowConfiguration `env-prefix:"WINDOW_" validate:"omitempty" yaml:"window"`
 }
 
@@ -37,11 +35,7 @@ type WindowConfiguration struct {
 	Height    int  `env:"HEIGHT"    validate:"required,min=240,max=4800" yaml:"height"`
 	Resizable bool `env:"RESIZABLE" yaml:"resizable"`
 	VSync     bool `env:"VSYNC"     yaml:"vsync"`
-	FPS       uint `env:"FPS"       validate:"required,min=1,max=360"    yaml:"fps"`
-}
-
-type LoopConfiguration struct {
-	MaxDelta time.Duration `env:"MAX_DELTA" validate:"omitempty,gt=0" yaml:"maxDelta"`
+	FPSLimit  uint `env:"FPS_LIMIT" validate:"required,min=1,max=360"    yaml:"fpsLimit"`
 }
 
 func LoadConfiguration[T ClientConfiguration | ServerConfiguration](path string) (T, error) {

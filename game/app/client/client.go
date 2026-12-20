@@ -18,7 +18,6 @@ import (
 
 	"github.com/AllenDang/giu"
 	"github.com/go-gl/gl/v3.3-core/gl"
-	"github.com/go-gl/mathgl/mgl32"
 )
 
 const (
@@ -27,9 +26,10 @@ const (
 )
 
 type Client struct {
-	cfg    config.ClientConfiguration
-	window *giu.MasterWindow
-	clock  loop.FrameClock
+	cfg      config.ClientConfiguration
+	window   *giu.MasterWindow
+	viewport viewport
+	clock    loop.FrameClock
 
 	graphic *graphic.Graphic
 	machine machine.Machine
@@ -37,31 +37,52 @@ type Client struct {
 	started        bool
 	closeRequested atomic.Bool
 	err            error
+}
 
-	windowWidth      int
-	windowHeight     int
-	projectionWidth  int
-	projectionHeight int
+func New(cfg config.ClientConfiguration) (*Client, error) {
+	if cfg.Window == nil {
+		return nil, ErrWindowConfigIsNil
+	}
+
+	clock, err := loop.NewFrameClock()
+	if err != nil {
+		return nil, fmt.Errorf("frame clock: %w", err)
+	}
+
+	wnd := newWindow(*cfg.Window)
+	width, height := wnd.GetSize()
+
+	return &Client{
+		cfg:      cfg,
+		window:   wnd,
+		viewport: newViewport(width, height),
+		clock:    clock,
+	}, nil
+}
+
+func MustNew(cfg config.ClientConfiguration) *Client {
+	c, err := New(cfg)
+	if err != nil {
+		panic("failed to create client: " + err.Error())
+	}
+
+	return c
 }
 
 func (c *Client) Run(ctx context.Context) error {
-	c.windowWidth, c.windowHeight = c.window.GetSize()
-	c.window.SetSizeChangeCallback(c.onWindowSizeChanged)
+	c.window.SetSizeChangeCallback(c.viewport.resize)
 	c.window.SetCloseCallback(c.onWindowClose)
-	go c.watchContext(ctx)
+	go func() {
+		<-ctx.Done()
+
+		c.closeRequested.Store(true)
+	}()
 
 	c.window.Run(func() {
 		c.frame(ctx)
 	})
 
 	return c.err
-}
-
-func (c *Client) Terminate(ctx context.Context) error {
-	ctx = logger.WithLogValue(ctx, slog.String("svc", "client_termination"))
-	logger.FromCtx(ctx).Info("terminating client")
-
-	return nil
 }
 
 func (c *Client) frame(ctx context.Context) {
@@ -119,7 +140,7 @@ func (c *Client) initialize(ctx context.Context) (*graphic.Graphic, error) {
 
 func (c *Client) update(ctx context.Context) {
 	dt := c.clock.Delta()
-	c.applyProjection(ctx)
+	c.viewport.apply(ctx, c.graphic.Uniform().Uniforms())
 
 	state := c.machine.State()
 	frame := machine.Frame{
@@ -227,46 +248,6 @@ func (c *Client) transition(ctx context.Context, ev machine.Event) error {
 	return nil
 }
 
-func (c *Client) applyProjection(ctx context.Context) {
-	scaleX, scaleY := giu.Context.Backend().ContentScale()
-	width := int(float32(c.windowWidth) * scaleX)
-	height := int(float32(c.windowHeight) * scaleY)
-	if width == c.projectionWidth && height == c.projectionHeight {
-		return
-	}
-
-	c.projectionWidth, c.projectionHeight = width, height
-
-	proj := mgl32.Ortho2D(0, float32(width), float32(height), 0)
-	if err := c.graphic.Uniform().Uniforms().ProjectionMatrix(proj); err != nil {
-		logger.FromCtx(ctx).LogAttrs(ctx, slog.LevelError, "failed to set uniform projection", logger.Error(err))
-	}
-}
-
-func (c *Client) buildMachine() machine.Machine {
-	initState := machine.NewInitState()
-	stoppedState := machine.NewStoppedState()
-
-	inGameState := machine.NewInGameState()
-	resourcesLoadingState := machine.NewResourcesLoadingState()
-
-	return machine.NewBuilder().
-		BuildState(initState).
-		Transition(machine.InitializedEvent, machine.ResourcesLoadingStateIdentifier).
-		Build().
-		BuildState(resourcesLoadingState).
-		Transition(machine.ResourcesLoadedEvent, machine.InGameStateIdentifier).
-		Build().
-		BuildState(stoppedState).Build().
-		BuildState(inGameState).Build().
-		InitialState(initState.Identifier()).
-		FinalStates(stoppedState.Identifier()).
-		GlobalTransitions(machine.Transitions{
-			machine.StoppedEvent: stoppedState.Identifier(),
-		}).
-		MustBuild()
-}
-
 func (c *Client) dumpRunningInfo(ctx context.Context) {
 	about := c.graphic.Telemetry().About()
 	logger.FromCtx(ctx).LogAttrs(ctx, slog.LevelInfo, "running with graphic",
@@ -278,18 +259,8 @@ func (c *Client) dumpRunningInfo(ctx context.Context) {
 		slog.Bool("core", about.Core))
 }
 
-func (c *Client) onWindowSizeChanged(width, height int) {
-	c.windowWidth, c.windowHeight = width, height
-}
-
 func (c *Client) onWindowClose() bool {
 	c.closeRequested.Store(true)
 
 	return false
-}
-
-func (c *Client) watchContext(ctx context.Context) {
-	<-ctx.Done()
-
-	c.closeRequested.Store(true)
 }

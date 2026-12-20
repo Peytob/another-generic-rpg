@@ -37,9 +37,7 @@ func main() {
 	}
 	ctx = logger.ToCtx(ctx, log)
 
-	c := client.NewBuilder().
-		Config(cfg).
-		MustBuild()
+	c := client.MustNew(cfg)
 
 	if err := c.Run(ctx); err != nil {
 		panic("failed while running game: " + err.Error())
