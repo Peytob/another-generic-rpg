@@ -9,6 +9,8 @@ import (
 	"github.com/go-gl/gl/v3.3-core/gl"
 )
 
+const nullTerminator = "\x00"
+
 type Service interface {
 	LoadGlslShader(ctx context.Context, code string, stage Stage) (Shader, error)
 	BuildProgram(ctx context.Context, builder *ProgramBuilder, name string) (Program, error)
@@ -37,7 +39,7 @@ func InitializeShaders(
 }
 
 func (s *service) LoadGlslShader(ctx context.Context, code string, stage Stage) (Shader, error) {
-	codeStrPtr, freeCodeStrings := gl.Strs(code)
+	codeStrPtr, freeCodeStrings := gl.Strs(code + nullTerminator)
 	defer freeCodeStrings()
 
 	shader := gl.CreateShader(uint32(stage))
