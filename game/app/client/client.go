@@ -147,8 +147,9 @@ func (c *Client) update(ctx context.Context) {
 
 	state := c.machine.State()
 	frame := machine.Frame{
-		Dt:    dt,
-		Input: c.input.Frame(),
+		Dt:       dt,
+		Input:    c.input.Frame(),
+		Viewport: c.viewport.size(),
 	}
 
 	ev, err := state.Tick(ctx, frame)

@@ -16,6 +16,7 @@ type Service interface {
 	BuildProgram(ctx context.Context, builder *ProgramBuilder, name string) (Program, error)
 	DeleteProgram(ctx context.Context, program Program) error
 	DeleteShader(ctx context.Context, program Shader) error
+	Program(name string) (Program, bool)
 	ProgramArray() []Program
 	ShaderArray() []Shader
 }
@@ -158,6 +159,10 @@ func (s *service) DeleteShader(ctx context.Context, shader Shader) error {
 	}
 
 	return nil
+}
+
+func (s *service) Program(name string) (Program, bool) {
+	return s.programRepository.GetByName(name)
 }
 
 func (s *service) ProgramArray() []Program {

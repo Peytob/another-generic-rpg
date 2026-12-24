@@ -33,3 +33,7 @@ func (v *viewport) apply(ctx context.Context, uniforms uniform.Uniforms) {
 		logger.FromCtx(ctx).LogAttrs(ctx, slog.LevelError, "failed to set uniform projection", logger.Error(err))
 	}
 }
+
+func (v *viewport) size() mgl32.Vec2 {
+	return mgl32.Vec2{float32(v.projectionWidth), float32(v.projectionHeight)}
+}

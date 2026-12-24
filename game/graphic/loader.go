@@ -11,8 +11,8 @@ import (
 const (
 	assetsDir = "assets"
 
-	tilemapProgram = "tilemap"
-	tileTexture    = "tile"
+	SpriteProgram = "sprite"
+	TileTexture   = "tile"
 )
 
 type Loader struct {
@@ -46,7 +46,7 @@ func (l *Loader) LoadTexture(name string) loader.Job {
 
 func (l *Loader) Jobs() []loader.Job {
 	return []loader.Job{
-		l.LoadShader(tilemapProgram),
-		l.LoadTexture(tileTexture),
+		l.LoadShader(SpriteProgram),
+		l.LoadTexture(TileTexture),
 	}
 }

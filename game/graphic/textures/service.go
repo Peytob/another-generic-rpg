@@ -15,6 +15,7 @@ const bytesPerPixel = 4
 type Service interface {
 	CreateTexture(ctx context.Context, name string, width, height int32, pixels []byte) (Texture, error)
 	DeleteTexture(ctx context.Context, texture Texture) error
+	Texture(name string) (Texture, bool)
 	TextureArray() []Texture
 }
 
@@ -76,6 +77,10 @@ func (s *service) DeleteTexture(ctx context.Context, texture Texture) error {
 	logger.FromCtx(ctx).LogAttrs(ctx, slog.LevelInfo, "texture deleted", logger.Uint32("texture_id", texture.ID))
 
 	return nil
+}
+
+func (s *service) Texture(name string) (Texture, bool) {
+	return s.textureRepository.GetByName(name)
 }
 
 func (s *service) TextureArray() []Texture {

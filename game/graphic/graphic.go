@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"game/graphic/drawable"
 	"game/graphic/shader"
 	"game/graphic/telemetry"
 	"game/graphic/textures"
@@ -27,6 +28,7 @@ type Graphic struct {
 	shader    shader.Service
 	uniform   uniform.Service
 	textures  textures.Service
+	drawer    drawable.VertexDrawer
 	loader    *Loader
 }
 
@@ -64,6 +66,11 @@ func Initialize(ctx context.Context, _ Opts) (*Graphic, error) {
 		return nil, g.rollback(ctx, fmt.Errorf("textures initialization: %w", err))
 	}
 
+	g.drawer, err = drawable.InitializeVertexDrawer(ctx)
+	if err != nil {
+		return nil, g.rollback(ctx, fmt.Errorf("vertex drawer initialization: %w", err))
+	}
+
 	g.loader = newLoader(g.shader, g.uniform, g.textures, files.NewLoader(assetsDir))
 
 	return g, nil
@@ -73,11 +80,23 @@ func (g *Graphic) Telemetry() telemetry.Telemetry {
 	return g.telemetry
 }
 
+func (g *Graphic) Shader() shader.Service {
+	return g.shader
+}
+
+func (g *Graphic) Drawer() drawable.VertexDrawer {
+	return g.drawer
+}
+
 func (g *Graphic) Terminate(ctx context.Context) error {
 	ctx = logger.WithLogValue(ctx, slog.String("svc", "graphic_termination"))
 	var joinedErr error
 
 	logger.FromCtx(ctx).LogAttrs(ctx, slog.LevelInfo, "terminating graphic")
+
+	if g.drawer != nil {
+		joinedErr = errors.Join(joinedErr, g.drawer.Terminate(ctx))
+	}
 
 	if g.shader != nil {
 		joinedErr = errors.Join(joinedErr, g.terminateShaders(ctx))
