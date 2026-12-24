@@ -12,7 +12,7 @@ import (
 	"game/core/machine"
 	"game/graphic"
 	"game/graphic/telemetry"
-	"game/input"
+	inputgiu "game/input/giu"
 	"game/pkg/fsm"
 	"game/pkg/logger"
 
@@ -29,6 +29,7 @@ type Client struct {
 	cfg      config.ClientConfiguration
 	window   *giu.MasterWindow
 	viewport viewport
+	input    *inputgiu.Source
 	clock    loop.FrameClock
 
 	graphic *graphic.Graphic
@@ -39,7 +40,7 @@ type Client struct {
 	err            error
 }
 
-func InitializeClient(_ context.Context, cfg config.ClientConfiguration) (*Client, error) {
+func InitializeClient(ctx context.Context, cfg config.ClientConfiguration) (*Client, error) {
 	if cfg.Window == nil {
 		return nil, ErrWindowConfigIsNil
 	}
@@ -49,9 +50,16 @@ func InitializeClient(_ context.Context, cfg config.ClientConfiguration) (*Clien
 		return nil, fmt.Errorf("frame clock: %w", err)
 	}
 
+	wnd := newWindow(*cfg.Window)
+	source, err := inputgiu.InitializeSource(ctx, wnd, defaultBindings())
+	if err != nil {
+		return nil, fmt.Errorf("input source: %w", err)
+	}
+
 	return &Client{
 		cfg:    cfg,
-		window: newWindow(*cfg.Window),
+		window: wnd,
+		input:  source,
 		clock:  clock,
 	}, nil
 }
@@ -140,7 +148,7 @@ func (c *Client) update(ctx context.Context) {
 	state := c.machine.State()
 	frame := machine.Frame{
 		Dt:    dt,
-		Input: input.Frame{},
+		Input: c.input.Frame(),
 	}
 
 	ev, err := state.Tick(ctx, frame)
