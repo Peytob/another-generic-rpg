@@ -6,6 +6,7 @@ import (
 	"game/graphic/shader"
 	"game/graphic/textures"
 	"game/pkg/logger"
+	"game/pkg/str/prepare"
 	"log/slog"
 
 	"github.com/go-gl/gl/v3.3-core/gl"
@@ -25,8 +26,6 @@ const (
 	modelUniform   = "u_model"
 	textureSampler = "u_tex"
 	textureUnit    = 0
-
-	nullTerminator = "\x00"
 )
 
 type VertexDrawer interface {
@@ -143,6 +142,7 @@ func (d *vertexDrawer) upload(data VertexData) {
 }
 
 func (d *vertexDrawer) setUniforms(program shader.Program) error {
+	// TODO: cache uniform locations per program ID, GetUniformLocation is called on every Draw
 	modelLocation, err := uniformLocation(program, modelUniform)
 	if err != nil {
 		return err
@@ -171,7 +171,7 @@ func applyDrawState(texture textures.Texture) {
 }
 
 func uniformLocation(program shader.Program, name string) (int32, error) {
-	location := gl.GetUniformLocation(program.ID, gl.Str(name+nullTerminator))
+	location := gl.GetUniformLocation(program.ID, gl.Str(prepare.PrepareCString(name)))
 	if location < 0 {
 		return 0, fmt.Errorf("%w: %s in program %s", ErrUniformNotFound, name, program.Name)
 	}

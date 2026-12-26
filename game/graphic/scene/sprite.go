@@ -34,6 +34,8 @@ func (s *Sprite) TextureRect() shape.Rect {
 }
 
 func (s *Sprite) Vertices() drawable.VertexData {
+	// TODO: avoid per-frame allocations: move constant indexes to a package-level variable,
+	// cache vertices with invalidation on transformation or rect change
 	transform := s.transformation.Transform()
 	points := s.rect.GetPoints()
 	texturePoints := s.textureRect.GetPoints()
