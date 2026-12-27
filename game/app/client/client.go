@@ -10,6 +10,8 @@ import (
 	"game/config"
 	"game/core/loop"
 	"game/core/machine"
+	"game/core/network"
+	"game/core/network/local"
 	"game/graphic"
 	"game/graphic/telemetry"
 	inputgiu "game/input/giu"
@@ -31,6 +33,7 @@ type Client struct {
 	viewport viewport
 	input    *inputgiu.Source
 	clock    loop.FrameClock
+	link     network.Link
 
 	graphic *graphic.Graphic
 	machine machine.Machine
@@ -56,11 +59,17 @@ func InitializeClient(ctx context.Context, cfg config.ClientConfiguration) (*Cli
 		return nil, fmt.Errorf("input source: %w", err)
 	}
 
+	link, err := local.InitializeLink(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("local link: %w", err)
+	}
+
 	return &Client{
 		cfg:    cfg,
 		window: wnd,
 		input:  source,
 		clock:  clock,
+		link:   link,
 	}, nil
 }
 
@@ -187,6 +196,12 @@ func (c *Client) shutdown(ctx context.Context) {
 	if c.machine != nil && c.machine.IsRunning() {
 		if err := c.transition(ctx, machine.StoppedEvent); err != nil && !errors.Is(err, fsm.ErrMachineNotRunning) {
 			c.fail(ctx, err)
+		}
+	}
+
+	if c.link != nil {
+		if err := c.link.Terminate(ctx); err != nil {
+			c.fail(ctx, fmt.Errorf("link termination: %w", err))
 		}
 	}
 

@@ -19,6 +19,10 @@ func (c *Camera) Move(delta mgl32.Vec2) {
 	c.position = c.position.Add(delta)
 }
 
+func (c *Camera) SetPosition(position mgl32.Vec2) {
+	c.position = position
+}
+
 func (c *Camera) Area() mgl32.Vec2 {
 	return c.area
 }

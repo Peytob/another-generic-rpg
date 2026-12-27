@@ -3,7 +3,12 @@ package machine
 import (
 	"context"
 	"fmt"
-	"game/gameplay/world"
+	"strings"
+	"time"
+
+	"game/core/loop"
+	"game/core/network"
+	"game/gameplay/protocol"
 	"game/graphic"
 	"game/graphic/camera"
 	"game/graphic/drawable"
@@ -12,8 +17,6 @@ import (
 	"game/graphic/textures"
 	"game/input"
 	"game/pkg/math/shape"
-	"strings"
-	"time"
 
 	"github.com/AllenDang/giu"
 	"github.com/go-gl/mathgl/mgl32"
@@ -22,27 +25,37 @@ import (
 const (
 	InGameStateIdentifier = "in_game"
 
-	cameraSpeed = 256.0
 	sceneTiles  = 16
+	avatarScale = 0.5
+	center      = 0.5
 )
 
 type InGameState struct {
-	graphic *graphic.Graphic
-	camera  *camera.Camera
+	graphic  *graphic.Graphic
+	link     network.Link
+	playerID protocol.EntityID
+
+	camera   *camera.Camera
+	timeline *network.Timeline
+	ticker   loop.Fixed
+	sequence uint32
 
 	program shader.Program
 	texture textures.Texture
-	sprites []*scene.Sprite
+	tiles   []*scene.Sprite
+	avatar  *scene.Sprite
 	canvas  *drawable.Canvas
 
-	world *world.World
 	input input.Frame
 }
 
-func NewInGameState(g *graphic.Graphic) *InGameState {
+func NewInGameState(g *graphic.Graphic, link network.Link, playerID protocol.EntityID) *InGameState {
 	return &InGameState{
-		graphic: g,
-		canvas:  drawable.NewCanvas(),
+		graphic:  g,
+		link:     link,
+		playerID: playerID,
+		canvas:   drawable.NewCanvas(),
+		timeline: network.NewTimeline(),
 	}
 }
 
@@ -52,6 +65,12 @@ func (s *InGameState) Identifier() StateIdentifier {
 
 func (s *InGameState) OnEnter(_ context.Context) error {
 	s.reset()
+
+	ticker, err := loop.NewFixed(protocol.Tick)
+	if err != nil {
+		return fmt.Errorf("command ticker: %w", err)
+	}
+	s.ticker = ticker
 
 	if err := s.buildScene(); err != nil {
 		return fmt.Errorf("building scene: %w", err)
@@ -64,10 +83,17 @@ func (s *InGameState) OnExit(_ context.Context) error {
 	return nil
 }
 
-func (s *InGameState) Tick(_ context.Context, frame Frame) (Event, error) {
+func (s *InGameState) Tick(ctx context.Context, frame Frame) (Event, error) {
 	s.input = frame.Input
 	s.camera.SetArea(frame.Viewport)
-	s.moveCamera(frame.Dt)
+
+	if err := s.sendCommands(ctx, frame.Dt); err != nil {
+		return NoEvent, err
+	}
+
+	if err := s.receiveSnapshots(ctx, frame.Dt); err != nil {
+		return NoEvent, err
+	}
 
 	if s.input.Pressed(input.Exit) {
 		return StoppedEvent, nil
@@ -77,14 +103,24 @@ func (s *InGameState) Tick(_ context.Context, frame Frame) (Event, error) {
 }
 
 func (s *InGameState) Draw(ctx context.Context) error {
+	position, visible := s.timeline.Position(s.playerID)
+	if visible {
+		s.avatar.Transformation().SetPosition(position.X(), position.Y())
+		s.camera.SetPosition(position.Sub(s.camera.Area().Mul(center)))
+	}
+
 	uniforms := s.graphic.Uniform().Uniforms()
 	if err := uniforms.ViewMatrix(s.camera.ViewMatrix()); err != nil {
 		return fmt.Errorf("view matrix: %w", err)
 	}
 
 	s.canvas.Reset()
-	for _, sprite := range s.sprites {
-		s.canvas.Draw(sprite, drawable.DefaultCanvasOpts())
+	for _, tile := range s.tiles {
+		s.canvas.Draw(tile, drawable.DefaultCanvasOpts())
+	}
+
+	if visible {
+		s.canvas.Draw(s.avatar, drawable.DefaultCanvasOpts())
 	}
 
 	opts := drawable.DrawOpts{Program: s.program, Texture: s.texture}
@@ -103,8 +139,9 @@ func (s *InGameState) UI(_ context.Context) {
 }
 
 func (s *InGameState) reset() {
-	s.world = &world.World{}
 	s.camera = camera.NewCamera()
+	s.timeline.Reset()
+	s.sequence = 0
 }
 
 func (s *InGameState) buildScene() error {
@@ -119,7 +156,7 @@ func (s *InGameState) buildScene() error {
 	}
 
 	s.program, s.texture = program, texture
-	s.sprites = make([]*scene.Sprite, 0, sceneTiles*sceneTiles)
+	s.tiles = make([]*scene.Sprite, 0, sceneTiles*sceneTiles)
 
 	width, height := float32(texture.Width), float32(texture.Height)
 	tile, fullTexture := shape.NewRect(width, height), shape.NewRect(1, 1)
@@ -129,14 +166,43 @@ func (s *InGameState) buildScene() error {
 			sprite := scene.NewSprite(tile, fullTexture)
 			sprite.Transformation().SetPosition(float32(col)*width, float32(row)*height)
 
-			s.sprites = append(s.sprites, sprite)
+			s.tiles = append(s.tiles, sprite)
+		}
+	}
+
+	s.avatar = scene.NewSprite(shape.NewRect(width*avatarScale, height*avatarScale), fullTexture)
+
+	return nil
+}
+
+func (s *InGameState) sendCommands(ctx context.Context, dt time.Duration) error {
+	direction := s.direction()
+
+	for range s.ticker.Accumulate(dt) {
+		s.sequence++
+
+		command := protocol.Command{Sequence: s.sequence, Move: direction}
+		if err := s.link.Send(ctx, command); err != nil {
+			return fmt.Errorf("send command %d: %w", s.sequence, err)
 		}
 	}
 
 	return nil
 }
 
-func (s *InGameState) moveCamera(dt time.Duration) {
+func (s *InGameState) receiveSnapshots(ctx context.Context, dt time.Duration) error {
+	snapshots, err := s.link.Receive(ctx)
+	if err != nil {
+		return fmt.Errorf("receive snapshots: %w", err)
+	}
+
+	s.timeline.Push(snapshots)
+	s.timeline.Advance(dt)
+
+	return nil
+}
+
+func (s *InGameState) direction() mgl32.Vec2 {
 	var direction mgl32.Vec2
 
 	if s.input.Held(input.MoveLeft) {
@@ -159,12 +225,12 @@ func (s *InGameState) moveCamera(dt time.Duration) {
 		direction = direction.Normalize()
 	}
 
-	s.camera.Move(direction.Mul(float32(cameraSpeed * dt.Seconds())))
+	return direction
 }
 
 func (s *InGameState) debugInfo() string {
 	mouse := s.input.Mouse()
-	position := s.camera.Position()
+	avatar, _ := s.timeline.Position(s.playerID)
 
 	var held strings.Builder
 	for action := input.MoveUp; action <= input.Exit; action++ {
@@ -174,9 +240,10 @@ func (s *InGameState) debugInfo() string {
 		}
 	}
 
-	return fmt.Sprintf("held: %s| camera: %.0f, %.0f| mouse: %.0f, %.0f, in window %t, "+
-		"L %t, R %t, M %t, wheel %.1f",
-		held.String(), position.X(), position.Y(), mouse.Position.X(), mouse.Position.Y(), mouse.InWindow,
+	return fmt.Sprintf("held: %s| tick: %d, render %.2f| commands: %d| buffered: %d| avatar: %.1f, %.1f| "+
+		"mouse: %.0f, %.0f, in window %t, L %t, R %t, M %t, wheel %.1f",
+		held.String(), s.timeline.LatestTick(), s.timeline.RenderTick(), s.sequence, s.timeline.Len(),
+		avatar.X(), avatar.Y(), mouse.Position.X(), mouse.Position.Y(), mouse.InWindow,
 		mouse.Held(input.ButtonLeft), mouse.Held(input.ButtonRight), mouse.Held(input.ButtonMiddle),
 		mouse.Wheel)
 }
