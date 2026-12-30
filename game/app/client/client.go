@@ -13,7 +13,6 @@ import (
 	"game/core/network"
 	"game/core/network/local"
 	"game/graphic"
-	"game/graphic/camera"
 	"game/graphic/telemetry"
 	inputgiu "game/input/giu"
 	"game/pkg/fsm"
@@ -34,7 +33,6 @@ type Client struct {
 	input   *inputgiu.Source
 	clock   loop.FrameClock
 	session *network.Session
-	camera  *camera.Camera
 
 	graphic *graphic.Graphic
 	machine machine.Machine
@@ -76,7 +74,6 @@ func InitializeClient(ctx context.Context, cfg config.ClientConfiguration) (*Cli
 		input:   source,
 		clock:   clock,
 		session: session,
-		camera:  camera.NewCamera(),
 	}, nil
 }
 

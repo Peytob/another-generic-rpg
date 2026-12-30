@@ -43,10 +43,10 @@ type InGameData struct {
 	Canvas  *drawable.Canvas
 }
 
-func NewInGameState(g *graphic.Graphic, cam *camera.Camera, session *network.Session) *InGameState {
+func NewInGameState(g *graphic.Graphic, session *network.Session) *InGameState {
 	return &InGameState{
 		graphic: g,
-		camera:  cam,
+		camera:  camera.NewCamera(),
 		session: session,
 		data:    InGameData{Canvas: drawable.NewCanvas()},
 	}
@@ -57,7 +57,7 @@ func (s *InGameState) Identifier() StateIdentifier {
 }
 
 func (s *InGameState) OnEnter(_ context.Context) error {
-	s.camera.SetPosition(mgl32.Vec2{})
+	s.camera = camera.NewCamera()
 	s.session.Reset()
 	s.data = InGameData{Canvas: drawable.NewCanvas()}
 

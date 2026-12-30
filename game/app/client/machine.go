@@ -6,7 +6,7 @@ func (c *Client) buildMachine() machine.Machine {
 	initState := machine.NewInitState()
 	stoppedState := machine.NewStoppedState()
 
-	inGameState := machine.NewInGameState(c.graphic, c.camera, c.session)
+	inGameState := machine.NewInGameState(c.graphic, c.session)
 	resourcesLoadingState := machine.NewResourcesLoadingState(c.graphic.Loader())
 
 	return machine.NewBuilder().
