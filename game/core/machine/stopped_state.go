@@ -33,4 +33,4 @@ func (i StoppedState) Draw(_ context.Context) error {
 	return nil
 }
 
-func (i StoppedState) UI(_ context.Context) {}
+func (i StoppedState) UI(_ context.Context, _ Frame) {}

@@ -1,15 +1,12 @@
 package client
 
-import (
-	"game/core/machine"
-	"game/core/network/local"
-)
+import "game/core/machine"
 
 func (c *Client) buildMachine() machine.Machine {
 	initState := machine.NewInitState()
 	stoppedState := machine.NewStoppedState()
 
-	inGameState := machine.NewInGameState(c.graphic, c.link, local.PlayerID)
+	inGameState := machine.NewInGameState(c.graphic, c.camera, c.session)
 	resourcesLoadingState := machine.NewResourcesLoadingState(c.graphic.Loader())
 
 	return machine.NewBuilder().

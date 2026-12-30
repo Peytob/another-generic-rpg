@@ -13,6 +13,7 @@ import (
 	"game/core/network"
 	"game/core/network/local"
 	"game/graphic"
+	"game/graphic/camera"
 	"game/graphic/telemetry"
 	inputgiu "game/input/giu"
 	"game/pkg/fsm"
@@ -28,12 +29,12 @@ const (
 )
 
 type Client struct {
-	cfg      config.ClientConfiguration
-	window   *giu.MasterWindow
-	viewport viewport
-	input    *inputgiu.Source
-	clock    loop.FrameClock
-	link     network.Link
+	cfg     config.ClientConfiguration
+	window  *giu.MasterWindow
+	input   *inputgiu.Source
+	clock   loop.FrameClock
+	session *network.Session
+	camera  *camera.Camera
 
 	graphic *graphic.Graphic
 	machine machine.Machine
@@ -64,12 +65,18 @@ func InitializeClient(ctx context.Context, cfg config.ClientConfiguration) (*Cli
 		return nil, fmt.Errorf("local link: %w", err)
 	}
 
+	session, err := network.NewSession(link, local.PlayerID)
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("network session: %w", err), link.Terminate(ctx))
+	}
+
 	return &Client{
-		cfg:    cfg,
-		window: wnd,
-		input:  source,
-		clock:  clock,
-		link:   link,
+		cfg:     cfg,
+		window:  wnd,
+		input:   source,
+		clock:   clock,
+		session: session,
+		camera:  camera.NewCamera(),
 	}, nil
 }
 
@@ -152,13 +159,18 @@ func (c *Client) initialize(ctx context.Context) (*graphic.Graphic, error) {
 
 func (c *Client) update(ctx context.Context) {
 	dt := c.clock.Delta()
-	c.viewport.apply(ctx, c.graphic.Uniform().Uniforms())
+
+	width, height := framebufferSize()
+	if err := c.graphic.SetViewport(width, height); err != nil {
+		c.fail(ctx, fmt.Errorf("viewport %dx%d: %w", width, height, err))
+		return
+	}
 
 	state := c.machine.State()
 	frame := machine.Frame{
 		Dt:       dt,
 		Input:    c.input.Frame(),
-		Viewport: c.viewport.size(),
+		Viewport: c.graphic.Viewport(),
 	}
 
 	ev, err := state.Tick(ctx, frame)
@@ -174,10 +186,10 @@ func (c *Client) update(ctx context.Context) {
 		}
 	}
 
-	c.present(ctx)
+	c.present(ctx, frame)
 }
 
-func (c *Client) present(ctx context.Context) {
+func (c *Client) present(ctx context.Context, frame machine.Frame) {
 	if !c.machine.IsRunning() {
 		return
 	}
@@ -189,7 +201,7 @@ func (c *Client) present(ctx context.Context) {
 		return
 	}
 
-	state.UI(ctx)
+	state.UI(ctx, frame)
 }
 
 func (c *Client) shutdown(ctx context.Context) {
@@ -199,9 +211,9 @@ func (c *Client) shutdown(ctx context.Context) {
 		}
 	}
 
-	if c.link != nil {
-		if err := c.link.Terminate(ctx); err != nil {
-			c.fail(ctx, fmt.Errorf("link termination: %w", err))
+	if c.session != nil {
+		if err := c.session.Terminate(ctx); err != nil {
+			c.fail(ctx, fmt.Errorf("session termination: %w", err))
 		}
 	}
 

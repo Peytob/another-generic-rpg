@@ -14,7 +14,7 @@ type State interface {
 	OnExit(ctx context.Context) error
 	Tick(ctx context.Context, frame Frame) (Event, error)
 	Draw(ctx context.Context) error
-	UI(ctx context.Context)
+	UI(ctx context.Context, frame Frame)
 }
 
 type Machine = fsm.Machine[Event, StateIdentifier, State]

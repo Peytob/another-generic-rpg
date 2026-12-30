@@ -18,8 +18,12 @@ const (
 
 type ResourcesLoadingState struct {
 	loadJobsProvider loader.LoadJobsProvider
-	batch            []loader.Job
-	worker           loader.Worker
+	data             ResourcesLoadingData
+}
+
+type ResourcesLoadingData struct {
+	Batch  []loader.Job
+	Worker loader.Worker
 }
 
 func NewResourcesLoadingState(loadJobsProvider loader.LoadJobsProvider) *ResourcesLoadingState {
@@ -33,13 +37,16 @@ func (s *ResourcesLoadingState) Identifier() StateIdentifier {
 }
 
 func (s *ResourcesLoadingState) OnEnter(ctx context.Context) error {
-	s.batch = s.loadJobsProvider.Jobs()
-	s.worker = loader.NewWorker()
-	for _, job := range s.batch {
-		s.worker.AppendJob(job)
+	s.data = ResourcesLoadingData{
+		Batch:  s.loadJobsProvider.Jobs(),
+		Worker: loader.NewWorker(),
 	}
 
-	if err := s.worker.StartJobs(ctx, resourcesLoadTimeout); err != nil {
+	for _, job := range s.data.Batch {
+		s.data.Worker.AppendJob(job)
+	}
+
+	if err := s.data.Worker.StartJobs(ctx, resourcesLoadTimeout); err != nil {
 		return fmt.Errorf("starting jobs: %w", err)
 	}
 
@@ -52,12 +59,12 @@ func (s *ResourcesLoadingState) OnExit(_ context.Context) error {
 
 func (s *ResourcesLoadingState) Tick(ctx context.Context, _ Frame) (Event, error) {
 	select {
-	case <-s.worker.Done():
+	case <-s.data.Worker.Done():
 	default:
 		return NoEvent, nil
 	}
 
-	if err := s.worker.CommitJobs(ctx); err != nil {
+	if err := s.data.Worker.CommitJobs(ctx); err != nil {
 		return NoEvent, fmt.Errorf("committing resources: %w", err)
 	}
 
@@ -68,7 +75,7 @@ func (s *ResourcesLoadingState) Draw(_ context.Context) error {
 	return nil
 }
 
-func (s *ResourcesLoadingState) UI(_ context.Context) {
+func (s *ResourcesLoadingState) UI(_ context.Context, _ Frame) {
 	finished, total := s.progress()
 	ratio := fraction(finished, total)
 
@@ -80,7 +87,7 @@ func (s *ResourcesLoadingState) UI(_ context.Context) {
 
 func (s *ResourcesLoadingState) progress() (int, int) {
 	finished := 0
-	for _, job := range s.batch {
+	for _, job := range s.data.Batch {
 		select {
 		case <-job.Done():
 			finished++
@@ -88,7 +95,7 @@ func (s *ResourcesLoadingState) progress() (int, int) {
 		}
 	}
 
-	return finished, len(s.batch)
+	return finished, len(s.data.Batch)
 }
 
 func fraction(finished, total int) float32 {

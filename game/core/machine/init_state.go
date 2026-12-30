@@ -32,4 +32,4 @@ func (i InitState) Draw(_ context.Context) error {
 	return nil
 }
 
-func (i InitState) UI(_ context.Context) {}
+func (i InitState) UI(_ context.Context, _ Frame) {}

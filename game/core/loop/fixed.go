@@ -11,6 +11,7 @@ type Fixed interface {
 	Tick() time.Duration
 	Remainder() time.Duration
 	Accumulate(dt time.Duration) int
+	Reset()
 }
 
 type fixed struct {
@@ -58,4 +59,8 @@ func (f *fixed) Accumulate(dt time.Duration) int {
 	f.acc -= time.Duration(ticks) * f.tick
 
 	return ticks
+}
+
+func (f *fixed) Reset() {
+	f.acc = 0
 }

@@ -115,6 +115,24 @@ func TestFixedIgnoresNonPositiveDelta(t *testing.T) {
 	}
 }
 
+func TestFixedResetClearsRemainder(t *testing.T) {
+	fixed, err := NewFixed(tickDuration)
+	if err != nil {
+		t.Fatalf("new fixed: %v", err)
+	}
+
+	fixed.Accumulate(halfTick)
+	fixed.Reset()
+
+	if got := fixed.Remainder(); got != 0 {
+		t.Fatalf("remainder after reset = %s, want 0", got)
+	}
+
+	if got := fixed.Accumulate(halfTick); got != 0 {
+		t.Fatalf("ticks after reset = %d, want 0", got)
+	}
+}
+
 func TestNewFixedValidates(t *testing.T) {
 	tests := []struct {
 		name string

@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"math"
 
 	"game/config"
 
@@ -44,4 +45,11 @@ func applyFrameLimit(wnd *giu.MasterWindow, cfg config.WindowConfiguration) erro
 	}
 
 	return nil
+}
+
+func framebufferSize() (int, int) {
+	io := giu.Context.IO()
+	size, scale := io.DisplaySize(), io.DisplayFramebufferScale()
+
+	return int(math.Round(float64(size.X * scale.X))), int(math.Round(float64(size.Y * scale.Y)))
 }

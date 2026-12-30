@@ -12,6 +12,8 @@ import (
 	"game/pkg/files"
 	"game/pkg/logger"
 	"log/slog"
+
+	"github.com/go-gl/mathgl/mgl32"
 )
 
 type repositories struct {
@@ -24,6 +26,7 @@ type repositories struct {
 type Graphic struct {
 	repositories repositories
 
+	viewport  mgl32.Vec2
 	telemetry telemetry.Telemetry
 	shader    shader.Service
 	uniform   uniform.Service
