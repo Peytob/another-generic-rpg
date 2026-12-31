@@ -27,3 +27,9 @@ func (i InitState) OnExit(_ context.Context) error {
 func (i InitState) Tick(_ context.Context, _ Frame) (Event, error) {
 	return InitializedEvent, nil
 }
+
+func (i InitState) Draw(_ context.Context) error {
+	return nil
+}
+
+func (i InitState) UI(_ context.Context, _ Frame) {}

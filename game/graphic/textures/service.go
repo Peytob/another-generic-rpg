@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 
-	"game/pkg/files"
 	"game/pkg/logger"
 
 	"github.com/go-gl/gl/v3.3-core/gl"
@@ -15,19 +14,17 @@ const bytesPerPixel = 4
 
 type Service interface {
 	CreateTexture(ctx context.Context, name string, width, height int32, pixels []byte) (Texture, error)
-	LoadTexture(ctx context.Context, name string) (Texture, error)
 	DeleteTexture(ctx context.Context, texture Texture) error
+	Texture(name string) (Texture, bool)
 	TextureArray() []Texture
 }
 
 type service struct {
-	loader            files.Loader
 	textureRepository *Repository
 }
 
-func InitializeTextures(_ context.Context, loader files.Loader, textureRepository *Repository) (Service, error) {
+func InitializeTextures(_ context.Context, textureRepository *Repository) (Service, error) {
 	return &service{
-		loader:            loader,
 		textureRepository: textureRepository,
 	}, nil
 }
@@ -65,15 +62,6 @@ func (s *service) CreateTexture(ctx context.Context, name string, width, height 
 	return texture, nil
 }
 
-func (s *service) LoadTexture(ctx context.Context, name string) (Texture, error) {
-	image, err := s.loader.LoadImage(ctx, name)
-	if err != nil {
-		return Texture{}, fmt.Errorf("image loading: %w", err)
-	}
-
-	return s.CreateTexture(ctx, name, image.Width, image.Height, image.Pixels)
-}
-
 func (s *service) DeleteTexture(ctx context.Context, texture Texture) error {
 	if !gl.IsTexture(texture.ID) {
 		return ErrInvalidTexture
@@ -89,6 +77,10 @@ func (s *service) DeleteTexture(ctx context.Context, texture Texture) error {
 	logger.FromCtx(ctx).LogAttrs(ctx, slog.LevelInfo, "texture deleted", logger.Uint32("texture_id", texture.ID))
 
 	return nil
+}
+
+func (s *service) Texture(name string) (Texture, bool) {
+	return s.textureRepository.GetByName(name)
 }
 
 func (s *service) TextureArray() []Texture {

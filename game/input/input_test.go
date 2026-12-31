@@ -7,18 +7,18 @@ import (
 func TestCollectorPressReleaseSnapshot(t *testing.T) {
 	t.Parallel()
 
-	c := NewCollector()
+	c := NewCollector(testBindings())
 
-	frame := c.Drain()
+	frame := c.Drain(MouseState{})
 	if !frame.Empty() {
 		t.Fatal("empty collector should drain an empty frame")
 	}
 
-	c.Press(MoveUp)
-	c.Press(MoveDown)
-	c.Release(MoveDown)
+	c.Keyboard(KeyW, ModNone, KeyPress)
+	c.Keyboard(KeyS, ModNone, KeyPress)
+	c.Keyboard(KeyS, ModNone, KeyRelease)
 
-	frame = c.Drain()
+	frame = c.Drain(MouseState{})
 	if !frame.Pressed(MoveUp) || !frame.Pressed(MoveDown) {
 		t.Error("both pressed actions should be in the snapshot")
 	}
@@ -34,7 +34,7 @@ func TestCollectorPressReleaseSnapshot(t *testing.T) {
 
 	// Press and release events are per-frame and must not leak into the
 	// next snapshot; held state persists.
-	next := c.Drain()
+	next := c.Drain(MouseState{})
 	if next.Pressed(MoveUp) || next.Pressed(MoveDown) || next.Released(MoveDown) {
 		t.Errorf("press/release events leaked into next frame: %+v", next)
 	}
@@ -46,18 +46,18 @@ func TestCollectorPressReleaseSnapshot(t *testing.T) {
 func TestCollectorHeldPersistsUntilRelease(t *testing.T) {
 	t.Parallel()
 
-	c := NewCollector()
+	c := NewCollector(testBindings())
 
-	c.Press(MoveLeft)
-	_ = c.Drain()
+	c.Keyboard(KeyA, ModNone, KeyPress)
+	_ = c.Drain(MouseState{})
 
-	second := c.Drain()
+	second := c.Drain(MouseState{})
 	if !second.Held(MoveLeft) {
 		t.Error("held state should persist across frames")
 	}
 
-	c.Release(MoveLeft)
-	third := c.Drain()
+	c.Keyboard(KeyA, ModNone, KeyRelease)
+	third := c.Drain(MouseState{})
 	if third.Held(MoveLeft) {
 		t.Error("held state should be dropped after release")
 	}
@@ -69,16 +69,25 @@ func TestCollectorHeldPersistsUntilRelease(t *testing.T) {
 func TestCollectorDuplicatePressesDeduplicated(t *testing.T) {
 	t.Parallel()
 
-	c := NewCollector()
+	c := NewCollector(testBindings())
 
-	c.Press(MoveRight)
-	c.Press(MoveRight)
+	c.Keyboard(KeyD, ModNone, KeyPress)
+	c.Keyboard(KeyD, ModNone, KeyRepeat)
 
-	frame := c.Drain()
+	frame := c.Drain(MouseState{})
 	if !frame.Pressed(MoveRight) {
 		t.Error("MoveRight should be pressed")
 	}
 	if !frame.Held(MoveRight) {
 		t.Error("MoveRight should be held")
 	}
+}
+
+func testBindings() Bindings {
+	return NewBindingsBuilder().
+		Key(KeyW, ModNone, MoveUp).
+		Key(KeyS, ModNone, MoveDown).
+		Key(KeyA, ModNone, MoveLeft).
+		Key(KeyD, ModNone, MoveRight).
+		MustBuild()
 }

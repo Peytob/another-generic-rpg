@@ -3,6 +3,8 @@ package machine
 import (
 	"game/input"
 	"time"
+
+	"github.com/go-gl/mathgl/mgl32"
 )
 
 type Frame struct {
@@ -12,4 +14,7 @@ type Frame struct {
 
 	// Input is the input snapshot drained by the input module
 	Input input.Frame
+
+	// Viewport is the size of the drawable area in pixels
+	Viewport mgl32.Vec2
 }

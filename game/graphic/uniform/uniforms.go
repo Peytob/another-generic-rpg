@@ -15,6 +15,7 @@ import (
 const (
 	projViewUniformBlock = "ProjView"
 	projUniform          = "u_proj"
+	viewUniform          = "u_view"
 
 	mat4FloatCount   = 16
 	float32SizeBytes = 4
@@ -23,6 +24,7 @@ const (
 
 type Uniforms interface {
 	ProjectionMatrix(proj mgl32.Mat4) error
+	ViewMatrix(view mgl32.Mat4) error
 }
 
 type uniforms struct {
@@ -42,6 +44,15 @@ func (u *uniforms) ProjectionMatrix(proj mgl32.Mat4) error {
 	}
 
 	return setUniformVariableMat4(block, projUniform, proj)
+}
+
+func (u *uniforms) ViewMatrix(view mgl32.Mat4) error {
+	block, ok := u.blockRepository.GetByName(projViewUniformBlock)
+	if !ok {
+		return fmt.Errorf("%w: '%s'", ErrBlockNotFound, projViewUniformBlock)
+	}
+
+	return setUniformVariableMat4(block, viewUniform, view)
 }
 
 func (u *uniforms) createUniformBlock(ctx context.Context, uniformBlock Block) (Block, error) {
@@ -80,7 +91,8 @@ func (u *uniforms) initializeUniformBlocks(ctx context.Context) error {
 		Name:         projViewUniformBlock,
 		BindingPoint: 0,
 		Variables: newUniformVariables().
-			Set(projUniform, mat4SizeBytes, 0),
+			Set(projUniform, mat4SizeBytes, 0).
+			Set(viewUniform, mat4SizeBytes, mat4SizeBytes),
 	})
 	creatingErrors = errors.Join(creatingErrors, err)
 

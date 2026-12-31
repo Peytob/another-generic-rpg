@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"game/pkg/logger"
+	"game/pkg/str/prepare"
 	"log/slog"
 
 	"github.com/go-gl/gl/v3.3-core/gl"
@@ -14,6 +15,7 @@ type Service interface {
 	BuildProgram(ctx context.Context, builder *ProgramBuilder, name string) (Program, error)
 	DeleteProgram(ctx context.Context, program Program) error
 	DeleteShader(ctx context.Context, program Shader) error
+	Program(name string) (Program, bool)
 	ProgramArray() []Program
 	ShaderArray() []Shader
 }
@@ -37,7 +39,7 @@ func InitializeShaders(
 }
 
 func (s *service) LoadGlslShader(ctx context.Context, code string, stage Stage) (Shader, error) {
-	codeStrPtr, freeCodeStrings := gl.Strs(code)
+	codeStrPtr, freeCodeStrings := gl.Strs(prepare.PrepareCString(code))
 	defer freeCodeStrings()
 
 	shader := gl.CreateShader(uint32(stage))
@@ -156,6 +158,10 @@ func (s *service) DeleteShader(ctx context.Context, shader Shader) error {
 	}
 
 	return nil
+}
+
+func (s *service) Program(name string) (Program, bool) {
+	return s.programRepository.GetByName(name)
 }
 
 func (s *service) ProgramArray() []Program {
