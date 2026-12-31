@@ -47,6 +47,20 @@ func (f Frame) Held(a Action) bool {
 	return f.held.has(a)
 }
 
+func (f Frame) Axis(negative, positive Action) float32 {
+	var axis float32
+
+	if f.Held(negative) {
+		axis--
+	}
+
+	if f.Held(positive) {
+		axis++
+	}
+
+	return axis
+}
+
 func (f Frame) Mouse() Mouse {
 	return f.mouse
 }

@@ -10,9 +10,14 @@ import (
 
 const (
 	assetsDir = "assets"
+)
 
+const (
 	SpriteProgram = "sprite"
-	TileTexture   = "tile"
+)
+
+const (
+	TileTexture = "tile"
 )
 
 type Loader struct {

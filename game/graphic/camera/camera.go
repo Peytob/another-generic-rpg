@@ -2,6 +2,8 @@ package camera
 
 import "github.com/go-gl/mathgl/mgl32"
 
+const center = 0.5
+
 type Camera struct {
 	position mgl32.Vec2
 	area     mgl32.Vec2
@@ -21,6 +23,10 @@ func (c *Camera) Move(delta mgl32.Vec2) {
 
 func (c *Camera) SetPosition(position mgl32.Vec2) {
 	c.position = position
+}
+
+func (c *Camera) SetCenter(point mgl32.Vec2) {
+	c.position = point.Sub(c.area.Mul(center))
 }
 
 func (c *Camera) Area() mgl32.Vec2 {
